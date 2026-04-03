@@ -1,31 +1,37 @@
 version: 0.2
 
+env:
+  variables:
+    AWS_DEFAULT_REGION: eu-north-1
+    REPOSITORY_URI: 925149287096.dkr.ecr.eu-north-1.amazonaws.com/nikhilcicd
+
 phases:
+  install:
+    commands:
+      - echo Installing Maven
+      - mvn -version
+
   pre_build:
     commands:
-      - echo Build started
-      - mvn clean install
       - echo Logging in to Amazon ECR
-      - aws --version
-      - REPOSITORY_URI=925149287096.dkr.ecr.eu-north-1.amazonaws.com/nikhilcicd
-      - aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin $REPOSITORY_URI
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $REPOSITORY_URI
       - COMMIT_HASH=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-7)
       - IMAGE_TAG=latest
 
   build:
     commands:
+      - echo Build started on `date`
+      - mvn clean package
       - echo Building Docker image
       - docker build -t $REPOSITORY_URI:$IMAGE_TAG .
-      - docker tag $REPOSITORY_URI:$IMAGE_TAG $REPOSITORY_URI:latest
 
   post_build:
     commands:
+      - echo Build completed on `date`
       - echo Pushing Docker image
       - docker push $REPOSITORY_URI:$IMAGE_TAG
-      - docker push $REPOSITORY_URI:latest
       - echo Creating imagedefinitions.json
-      - printf '[{"name":"nikhilcicdd","imageUri":"%s"}]' $REPOSITORY_URI:$IMAGE_TAG > imagedefinitions.json
-      - cat imagedefinitions.json
+      - printf '[{"name":"nikhilcicd","imageUri":"%s"}]' $REPOSITORY_URI:$IMAGE_TAG > imagedefinitions.json
 
 artifacts:
   files:
